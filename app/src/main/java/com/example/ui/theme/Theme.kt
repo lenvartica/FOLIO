@@ -7,6 +7,7 @@ import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
 private val FolioLightColorScheme = lightColorScheme(
@@ -18,63 +19,78 @@ private val FolioLightColorScheme = lightColorScheme(
     onSecondary = PureWhite,
     secondaryContainer = SubtleSlate,
     onSecondaryContainer = GraphiteInk,
-    tertiary = ArchiveTeal,
+    tertiary = GraphiteMuted,
     onTertiary = PureWhite,
+    tertiaryContainer = Color(0xFFE4E4E7),
+    onTertiaryContainer = GraphiteInk,
     background = SoftPaper,
     onBackground = GraphiteInk,
     surface = PureWhite,
     onSurface = GraphiteInk,
     surfaceVariant = SubtleSlate,
     onSurfaceVariant = GraphiteSecondary,
+    surfaceContainerLowest = PureWhite,
+    surfaceContainerLow = Color(0xFFFAFAFB),
+    surfaceContainer = Color(0xFFF3F4F6),
+    surfaceContainerHigh = Color(0xFFECEEF1),
+    surfaceContainerHighest = Color(0xFFE4E7EB),
     outline = CrispDivider,
     outlineVariant = CrispDivider,
     error = PdfRed,
-    onError = PureWhite
+    onError = PureWhite,
+    errorContainer = Color(0xFFFEE4E2),
+    onErrorContainer = Color(0xFF7A271A)
 )
-
-private val ColorTokensDarkContainer = androidx.compose.ui.graphics.Color(0xFF172554)
-private val ColorTokensDarkError = androidx.compose.ui.graphics.Color(0xFFF87171)
 
 private val FolioDarkColorScheme = darkColorScheme(
     primary = ElectricBlueLight,
     onPrimary = DeepGraphite,
-    primaryContainer = ColorTokensDarkContainer,
-    onPrimaryContainer = ElectricBlueContainer,
+    primaryContainer = Color(0xFF2B2E35),
+    onPrimaryContainer = LightInk,
     secondary = MutedInk,
     onSecondary = DeepGraphite,
     secondaryContainer = ElevatedGraphite,
     onSecondaryContainer = LightInk,
-    tertiary = ArchiveTeal,
+    tertiary = Color(0xFFD4D4D8),
     onTertiary = DeepGraphite,
+    tertiaryContainer = Color(0xFF2E3138),
+    onTertiaryContainer = LightInk,
     background = DeepGraphite,
     onBackground = LightInk,
     surface = SurfaceGraphite,
     onSurface = LightInk,
     surfaceVariant = ElevatedGraphite,
     onSurfaceVariant = MutedInk,
+    surfaceContainerLowest = Color(0xFF0C0D0F),
+    surfaceContainerLow = Color(0xFF151619),
+    surfaceContainer = Color(0xFF1C1E22),
+    surfaceContainerHigh = Color(0xFF24272C),
+    surfaceContainerHighest = Color(0xFF2E3138),
     outline = BorderGraphite,
     outlineVariant = BorderGraphite,
-    error = ColorTokensDarkError,
-    onError = DeepGraphite
+    error = Color(0xFFF87171),
+    onError = DeepGraphite,
+    errorContainer = Color(0xFF3F1D1D),
+    onErrorContainer = Color(0xFFFEE2E2)
 )
 
 private val FolioHighContrastColorScheme = darkColorScheme(
-    primary = androidx.compose.ui.graphics.Color(0xFF93C5FD),
-    onPrimary = androidx.compose.ui.graphics.Color(0xFF000000),
-    primaryContainer = androidx.compose.ui.graphics.Color(0xFF1E3A8A),
+    primary = PureWhite,
+    onPrimary = Color(0xFF000000),
+    primaryContainer = Color(0xFF27272A),
     onPrimaryContainer = PureWhite,
-    secondary = androidx.compose.ui.graphics.Color(0xFFFDE047),
-    onSecondary = androidx.compose.ui.graphics.Color(0xFF000000),
-    background = androidx.compose.ui.graphics.Color(0xFF000000),
+    secondary = Color(0xFFE4E4E7),
+    onSecondary = Color(0xFF000000),
+    background = Color(0xFF000000),
     onBackground = PureWhite,
-    surface = androidx.compose.ui.graphics.Color(0xFF0A0A0A),
+    surface = Color(0xFF0A0A0A),
     onSurface = PureWhite,
-    surfaceVariant = androidx.compose.ui.graphics.Color(0xFF171717),
-    onSurfaceVariant = androidx.compose.ui.graphics.Color(0xFFE5E7EB),
+    surfaceVariant = Color(0xFF1A1A1A),
+    onSurfaceVariant = Color(0xFFE5E7EB),
     outline = PureWhite,
-    outlineVariant = androidx.compose.ui.graphics.Color(0xFF9CA3AF),
-    error = androidx.compose.ui.graphics.Color(0xFFFF6B6B),
-    onError = androidx.compose.ui.graphics.Color(0xFF000000)
+    outlineVariant = Color(0xFFA1A1AA),
+    error = Color(0xFFFF6B6B),
+    onError = Color(0xFF000000)
 )
 
 val FolioShapes = Shapes(
@@ -109,7 +125,8 @@ fun FolioTheme(
             bodyMedium = FolioTypography.bodyMedium.copy(fontFamily = LexendFont),
             bodySmall = FolioTypography.bodySmall.copy(fontFamily = LexendFont),
             labelLarge = FolioTypography.labelLarge.copy(fontFamily = LexendFont),
-            labelMedium = FolioTypography.labelMedium.copy(fontFamily = LexendFont)
+            labelMedium = FolioTypography.labelMedium.copy(fontFamily = LexendFont),
+            labelSmall = FolioTypography.labelSmall.copy(fontFamily = LexendFont)
         )
     } else FolioTypography
 

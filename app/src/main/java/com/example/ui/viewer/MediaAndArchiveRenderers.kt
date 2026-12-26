@@ -91,7 +91,6 @@ import com.example.ui.theme.ElectricBlue
 import com.example.ui.theme.GraphiteInk
 import com.example.ui.theme.JetBrainsMono
 import com.example.ui.theme.LexendFont
-import com.example.ui.theme.LoraSerif
 import com.example.ui.theme.PureWhite
 import com.example.ui.theme.SepiaBackground
 import com.example.ui.theme.SepiaInk
@@ -257,7 +256,7 @@ fun EbookView(
                 item {
                     Text(
                         text = chapter.title,
-                        fontFamily = if (settings.dyslexiaFont) LexendFont else LoraSerif,
+                        fontFamily = if (settings.dyslexiaFont) LexendFont else androidx.compose.ui.text.font.FontFamily.Default,
                         fontSize = (settings.epubFontSizeSp + 5f).sp,
                         lineHeight = ((settings.epubFontSizeSp + 5f) * settings.epubLineHeightMultiplier * 0.85f).sp,
                         fontWeight = FontWeight.Bold,
@@ -427,7 +426,7 @@ fun ImageView(
             .build()
     }
 
-    Column(modifier = Modifier.fillMaxSize().background(Color(0xFF0B1120))) {
+    Column(modifier = Modifier.fillMaxSize().background(Color(0xFF101113))) {
         Surface(color = DeepGraphite) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),

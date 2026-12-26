@@ -1,6 +1,7 @@
 package com.example.ai
 
 import android.graphics.Bitmap
+import android.util.Log
 import com.google.firebase.Firebase
 import com.google.firebase.ai.GenerativeModel
 import com.google.firebase.ai.ai
@@ -15,6 +16,8 @@ import com.google.firebase.ai.type.generationConfig
 import com.google.firebase.ai.type.thinkingConfig
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.withTimeout
@@ -55,10 +58,26 @@ data class AiChatMessage(
 
 class FolioAiService {
     companion object {
+        private const val TAG = "FolioAiService"
         private const val PRIMARY_MODEL = "gemini-4-hydrogen"
         private const val FALLBACK_MODEL = "gemini-3.5-flash-lite"
         private const val PRIMARY_TIMEOUT_MS = 25_000L
         private const val FALLBACK_TIMEOUT_MS = 35_000L
+        private const val MAX_OCR_DIMENSION_PX = 1280
+
+        private val TRANSIENT_HTTP_STATUS_REGEX = Regex("""\b(429|503|504)\b""")
+        private val NON_TRANSIENT_HTTP_STATUS_REGEX = Regex("""\b(400|401|403)\b""")
+        private val TRANSIENT_SERVER_ERROR_PHRASES = listOf(
+            "unavailable",
+            "overloaded",
+            "high demand",
+            "resource exhausted",
+            "resource_exhausted",
+            "quota",
+            "rate limit",
+            "too many requests",
+            "deadline exceeded"
+        )
     }
 
     private val jsonParser = Json { ignoreUnknownKeys = true; isLenient = true }
@@ -166,7 +185,7 @@ class FolioAiService {
         question: String
     ): Flow<String> {
         val contextExcerpt = documentText.take(20_000)
-        val historyBlock = history.filter { !it.isError }.takeLast(8).joinToString("\n") {
+        val historyBlock = history.filter { !it.isError && it.text.isNotBlank() }.takeLast(8).joinToString("\n") {
             val role = if (it.isUser) "User" else "Assistant"
             "$role: ${it.text.take(800)}"
         }
@@ -212,58 +231,139 @@ class FolioAiService {
     }
 
     fun streamOcrBitmap(bitmap: Bitmap, label: String): Flow<String> = flow {
-        val promptContent = content {
-            image(bitmap)
-            text(
-                "Perform accurate OCR on this image from \"$label\". " +
-                    "Transcribe all visible text faithfully, preserving paragraphs, headings, lists, and table rows."
-            )
-        }
-        var emittedAny = false
+        val scaledBitmap = downscaleIfNeeded(bitmap, MAX_OCR_DIMENSION_PX)
+        val ownsScaledCopy = scaledBitmap !== bitmap
         try {
-            withTimeout(PRIMARY_TIMEOUT_MS) {
-                primaryModel.generateContentStream(promptContent).collect { chunk ->
-                    val t = chunk.text
-                    if (!t.isNullOrEmpty()) {
-                        emittedAny = true
-                        emit(t)
+            val promptContent = content {
+                image(scaledBitmap)
+                text(
+                    "Perform accurate OCR on this image from \"$label\". " +
+                        "Transcribe all visible text faithfully, preserving paragraphs, headings, lists, and table rows."
+                )
+            }
+            var emittedAny = false
+            try {
+                withTimeout(PRIMARY_TIMEOUT_MS) {
+                    primaryModel.generateContentStream(promptContent).collect { chunk ->
+                        val t = chunk.text
+                        if (!t.isNullOrEmpty()) {
+                            emittedAny = true
+                            emit(t)
+                        }
                     }
+                }
+                if (!emittedAny) {
+                    throw IllegalStateException("AI returned an empty OCR response. Please try again.")
+                }
+            } catch (ce: CancellationException) {
+                if (ce is TimeoutCancellationException) {
+                    currentCoroutineContext().ensureActive()
+                    Log.w(TAG, "Primary OCR model timed out for $label; falling back to $FALLBACK_MODEL", ce)
+                    streamFallbackOcr(promptContent)
+                } else {
+                    throw ce
+                }
+            } catch (t: Throwable) {
+                currentCoroutineContext().ensureActive()
+                if (!emittedAny && isTransientAiFailure(t)) {
+                    Log.w(TAG, "Primary OCR failed transiently for $label; falling back to $FALLBACK_MODEL", t)
+                    streamFallbackOcr(promptContent)
+                } else {
+                    Log.e(TAG, "OCR failed on $PRIMARY_MODEL for $label", t)
+                    throw t
                 }
             }
-        } catch (ce: CancellationException) {
-            throw ce
-        } catch (t: Throwable) {
-            if (!emittedAny && isTransientAiFailure(t)) {
-                withTimeout(FALLBACK_TIMEOUT_MS) {
-                    fallbackModel.generateContentStream(promptContent).collect { chunk ->
-                        chunk.text?.takeIf { it.isNotEmpty() }?.let { emit(it) }
-                    }
-                }
-            } else {
-                throw t
+        } finally {
+            if (ownsScaledCopy && !scaledBitmap.isRecycled) {
+                scaledBitmap.recycle()
             }
         }
     }
 
-    suspend fun generateFlashcards(documentTitle: String, documentText: String): List<StudyFlashcard> {
-        val prompt = "Create 6 to 8 concise study flashcards (question & answer) based strictly on \"$documentTitle\".\n\nDOCUMENT:\n${documentText.take(18_000)}"
-        val raw = try {
-            withTimeout(PRIMARY_TIMEOUT_MS) {
-                flashcardModelPrimary.generateContent(prompt).text.orEmpty()
-            }
-        } catch (ce: CancellationException) {
-            throw ce
-        } catch (t: Throwable) {
-            if (isTransientAiFailure(t)) {
-                withTimeout(FALLBACK_TIMEOUT_MS) {
-                    flashcardModelFallback.generateContent(prompt).text.orEmpty()
+    private suspend fun kotlinx.coroutines.flow.FlowCollector<String>.streamFallbackOcr(
+        promptContent: com.google.firebase.ai.type.Content
+    ) {
+        var emittedFallback = false
+        try {
+            withTimeout(FALLBACK_TIMEOUT_MS) {
+                fallbackModel.generateContentStream(promptContent).collect { chunk ->
+                    val t = chunk.text
+                    if (!t.isNullOrEmpty()) {
+                        emittedFallback = true
+                        emit(t)
+                    }
                 }
+            }
+        } catch (t: Throwable) {
+            Log.e(TAG, "Fallback OCR failed on $FALLBACK_MODEL", t)
+            throw t
+        }
+        if (!emittedFallback) {
+            throw IllegalStateException("AI returned an empty OCR response. Please try again.")
+        }
+    }
+
+    suspend fun generateFlashcards(documentTitle: String, documentText: String): List<StudyFlashcard> {
+        val prompt =
+            "Create 6 to 8 concise study flashcards (question & answer) based strictly on \"$documentTitle\".\n\nDOCUMENT:\n${documentText.take(18_000)}"
+        val raw = try {
+            collectStreamText(flashcardModelPrimary, prompt, PRIMARY_TIMEOUT_MS)
+        } catch (ce: CancellationException) {
+            if (ce is TimeoutCancellationException) {
+                currentCoroutineContext().ensureActive()
+                Log.w(TAG, "Primary flashcard model timed out; falling back to $FALLBACK_MODEL", ce)
+                collectStreamText(flashcardModelFallback, prompt, FALLBACK_TIMEOUT_MS)
             } else {
+                throw ce
+            }
+        } catch (t: Throwable) {
+            currentCoroutineContext().ensureActive()
+            if (isTransientAiFailure(t)) {
+                Log.w(TAG, "Primary flashcard model failed transiently; falling back to $FALLBACK_MODEL", t)
+                collectStreamText(flashcardModelFallback, prompt, FALLBACK_TIMEOUT_MS)
+            } else {
+                Log.e(TAG, "Flashcard generation failed on $PRIMARY_MODEL", t)
                 throw t
             }
         }
-        val deck = jsonParser.decodeFromString(StudyFlashcardDeck.serializer(), raw.trim())
+        val cleaned = raw.trim()
+            .removePrefix("```json")
+            .removePrefix("```")
+            .removeSuffix("```")
+            .trim()
+        if (cleaned.isEmpty()) {
+            throw IllegalStateException("AI returned an empty flashcard response. Please try again.")
+        }
+        val deck = try {
+            jsonParser.decodeFromString(StudyFlashcardDeck.serializer(), cleaned)
+        } catch (t: Throwable) {
+            Log.e(TAG, "Failed to parse flashcard JSON", t)
+            throw IllegalStateException("Could not parse flashcards from AI response. Please retry.", t)
+        }
+        if (deck.cards.isEmpty()) {
+            throw IllegalStateException("No flashcards could be generated from this document.")
+        }
         return deck.cards
+    }
+
+    private suspend fun collectStreamText(
+        model: GenerativeModel,
+        prompt: String,
+        timeoutMs: Long
+    ): String {
+        val buffer = StringBuilder()
+        withTimeout(timeoutMs) {
+            model.generateContentStream(prompt).collect { chunk ->
+                val t = chunk.text
+                if (!t.isNullOrEmpty()) {
+                    buffer.append(t)
+                }
+            }
+        }
+        if (buffer.isEmpty()) {
+            throw IllegalStateException("AI returned an empty response. Please try again.")
+        }
+        return buffer.toString()
     }
 
     private fun streamPrompt(prompt: String): Flow<String> = flow {
@@ -278,46 +378,94 @@ class FolioAiService {
                     }
                 }
             }
+            if (!emittedAny) {
+                throw IllegalStateException("AI returned an empty response. Please try again.")
+            }
         } catch (ce: CancellationException) {
-            throw ce
-        } catch (t: Throwable) {
-            if (!emittedAny && isTransientAiFailure(t)) {
-                withTimeout(FALLBACK_TIMEOUT_MS) {
-                    fallbackModel.generateContentStream(prompt).collect { chunk ->
-                        chunk.text?.takeIf { it.isNotEmpty() }?.let { emit(it) }
-                    }
-                }
+            if (ce is TimeoutCancellationException) {
+                currentCoroutineContext().ensureActive()
+                Log.w(TAG, "Primary model $PRIMARY_MODEL timed out; falling back to $FALLBACK_MODEL", ce)
+                streamFallbackPrompt(prompt)
             } else {
+                throw ce
+            }
+        } catch (t: Throwable) {
+            currentCoroutineContext().ensureActive()
+            if (!emittedAny && isTransientAiFailure(t)) {
+                Log.w(TAG, "Primary model $PRIMARY_MODEL failed transiently; falling back to $FALLBACK_MODEL", t)
+                streamFallbackPrompt(prompt)
+            } else {
+                Log.e(TAG, "AI request failed on $PRIMARY_MODEL", t)
                 throw t
             }
         }
     }
 
+    private suspend fun kotlinx.coroutines.flow.FlowCollector<String>.streamFallbackPrompt(prompt: String) {
+        var emittedFallback = false
+        try {
+            withTimeout(FALLBACK_TIMEOUT_MS) {
+                fallbackModel.generateContentStream(prompt).collect { chunk ->
+                    val t = chunk.text
+                    if (!t.isNullOrEmpty()) {
+                        emittedFallback = true
+                        emit(t)
+                    }
+                }
+            }
+        } catch (t: Throwable) {
+            Log.e(TAG, "Fallback model $FALLBACK_MODEL failed", t)
+            throw t
+        }
+        if (!emittedFallback) {
+            throw IllegalStateException("AI returned an empty response. Please try again.")
+        }
+    }
+
+    private fun downscaleIfNeeded(bitmap: Bitmap, maxDimensionPx: Int): Bitmap {
+        val width = bitmap.width
+        val height = bitmap.height
+        val maxSide = maxOf(width, height)
+        if (maxSide <= maxDimensionPx || width <= 0 || height <= 0) return bitmap
+        val scale = maxDimensionPx.toFloat() / maxSide.toFloat()
+        val targetW = (width * scale).toInt().coerceAtLeast(1)
+        val targetH = (height * scale).toInt().coerceAtLeast(1)
+        return Bitmap.createScaledBitmap(bitmap, targetW, targetH, true)
+    }
+
     private fun isTransientAiFailure(t: Throwable): Boolean {
+        val msg = t.message.orEmpty()
+        if (NON_TRANSIENT_HTTP_STATUS_REGEX.containsMatchIn(msg)) {
+            return false
+        }
         if (t is TimeoutCancellationException || t is RequestTimeoutException || t is QuotaExceededException) {
             return true
         }
-        if (t is ServerException) {
-            val msg = t.message.orEmpty()
-            return msg.contains("429") || msg.contains("503") || msg.contains("504") ||
-                msg.contains("UNAVAILABLE", ignoreCase = true) ||
-                msg.contains("overloaded", ignoreCase = true)
-        }
-        return false
+        val lower = msg.lowercase()
+        val hasTransientCode = TRANSIENT_HTTP_STATUS_REGEX.containsMatchIn(msg)
+        val hasTransientPhrase = TRANSIENT_SERVER_ERROR_PHRASES.any { lower.contains(it) }
+        return hasTransientCode || hasTransientPhrase || (t is ServerException && (hasTransientCode || hasTransientPhrase))
     }
 
     fun readableError(t: Throwable): String {
         val msg = t.message.orEmpty()
+        val lower = msg.lowercase()
         return when {
-            msg.contains("403") || msg.contains("App Check", ignoreCase = true) ->
-                "AI access verification failed. Please ensure the app is online and properly configured."
-            t is QuotaExceededException || msg.contains("429") ->
-                "AI quota temporarily reached. Please wait a moment and try again."
-            t is TimeoutCancellationException || t is RequestTimeoutException ->
-                "The AI request timed out. Check your connection and try again."
-            msg.contains("Unable to resolve host", ignoreCase = true) || msg.contains("network", ignoreCase = true) ->
-                "No internet connection. AI features require network access while local reading remains offline."
-            else -> msg.ifBlank { "Unable to complete AI request. Please try again." }
+            lower.contains("app check") || lower.contains("403") || lower.contains("permission_denied") || lower.contains("permission denied") ->
+                "AI access verification failed (App Check / 403). Confirm the device is online and app verification is configured."
+            lower.contains("401") || lower.contains("unauthenticated") ->
+                "AI authentication failed (401). Please retry after reopening the app."
+            lower.contains("400") || lower.contains("invalid argument") ->
+                "AI request was rejected (400): ${msg.take(140).ifBlank { "Invalid request format." }}"
+            t is QuotaExceededException || TRANSIENT_HTTP_STATUS_REGEX.containsMatchIn(msg) && msg.contains("429") ||
+                lower.contains("resource_exhausted") || lower.contains("quota") ->
+                "AI quota temporarily reached. Please wait a moment and tap Retry."
+            t is TimeoutCancellationException || t is RequestTimeoutException || lower.contains("deadline exceeded") ->
+                "The AI request timed out. Check your connection and tap Retry."
+            lower.contains("unable to resolve host") || lower.contains("network") || lower.contains("failed to connect") ->
+                "No internet connection. AI features require network access while local reading stays offline."
+            else -> msg.ifBlank { "Unable to complete AI request. Please tap Retry." }
         }
     }
 }
+

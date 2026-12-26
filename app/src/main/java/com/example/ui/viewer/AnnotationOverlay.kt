@@ -344,7 +344,7 @@ fun PageAnnotationOverlay(
                             }
                             drawPath(
                                 p,
-                                color = if (ann.type == "SIGNATURE") Color(0xFF0F172A) else c,
+                                color = if (ann.type == "SIGNATURE") Color(0xFF18181B) else c,
                                 style = Stroke(
                                     width = if (ann.type == "SIGNATURE") 4.5f else 5f,
                                     cap = StrokeCap.Round,
@@ -533,7 +533,7 @@ fun SignaturePadDialog(
                                     moveTo(s.first().x, s.first().y)
                                     for (i in 1 until s.size) lineTo(s[i].x, s[i].y)
                                 }
-                                drawPath(path, Color(0xFF0F172A), style = Stroke(width = 4.5f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+                                drawPath(path, Color(0xFF18181B), style = Stroke(width = 4.5f, cap = StrokeCap.Round, join = StrokeJoin.Round))
                             }
                         }
                         // Baseline

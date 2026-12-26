@@ -26,6 +26,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CompareArrows
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.DocumentScanner
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Style
 import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material3.AssistChip
@@ -44,6 +45,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -58,6 +60,7 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.ai.AiChatMessage
 import com.example.ai.AiDocumentAction
@@ -66,6 +69,7 @@ import com.example.data.local.DocumentRecordEntity
 
 data class AiSheetState(
     val isLoading: Boolean = false,
+    val lastAction: AiDocumentAction? = null,
     val streamingTitle: String = "",
     val streamingOutput: String = "",
     val errorMessage: String? = null,
@@ -102,6 +106,7 @@ fun AiAssistantSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
         modifier = Modifier.testTag("ai_assistant_sheet")
     ) {
         Column(
@@ -115,7 +120,11 @@ fun AiAssistantSheet(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
                     Icon(Icons.Filled.AutoAwesome, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                     Column {
                         Text("Folio AI Assistant", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
@@ -127,13 +136,21 @@ fun AiAssistantSheet(
                         )
                     }
                 }
-                IconButton(onClick = onDismiss, modifier = Modifier.testTag("ai_close_btn")) {
+                IconButton(
+                    onClick = onDismiss,
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .testTag("ai_close_btn")
+                ) {
                     Icon(Icons.Filled.Close, contentDescription = "Close AI assistant")
                 }
             }
 
             Spacer(Modifier.height(10.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 FilterChip(
                     selected = activeTab == 0,
                     onClick = { activeTab = 0 },
@@ -180,7 +197,9 @@ fun AiAssistantSheet(
 
                     Spacer(Modifier.height(6.dp))
                     Row(
-                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -240,13 +259,17 @@ fun AiAssistantSheet(
 
                     Spacer(Modifier.height(10.dp))
                     LazyColumn(
-                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         if (state.isLoading && state.streamingOutput.isBlank()) {
                             item {
                                 Row(
-                                    modifier = Modifier.fillMaxWidth().padding(24.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(24.dp),
                                     horizontalArrangement = Arrangement.Center,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
@@ -258,18 +281,19 @@ fun AiAssistantSheet(
                         }
                         if (!state.errorMessage.isNullOrBlank()) {
                             item {
-                                Surface(
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = MaterialTheme.colorScheme.errorContainer,
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Text(
-                                        state.errorMessage,
-                                        modifier = Modifier.padding(12.dp),
-                                        color = MaterialTheme.colorScheme.onErrorContainer,
-                                        style = MaterialTheme.typography.bodySmall
-                                    )
-                                }
+                                AiErrorBanner(
+                                    message = state.errorMessage,
+                                    retryEnabled = !state.isLoading && (state.lastAction != null || canOcrCurrentPage),
+                                    retryTestTag = "ai_tools_retry_btn",
+                                    onRetry = {
+                                        val action = state.lastAction
+                                        if (action != null) {
+                                            onRunAction(action, targetLanguage)
+                                        } else if (canOcrCurrentPage) {
+                                            onRunOcrCurrentPage()
+                                        }
+                                    }
+                                )
                             }
                         }
                         if (state.streamingOutput.isNotBlank()) {
@@ -293,7 +317,9 @@ fun AiAssistantSheet(
                                             )
                                             IconButton(
                                                 onClick = { clipboard.setText(AnnotatedString(state.streamingOutput)) },
-                                                modifier = Modifier.testTag("ai_copy_output_btn")
+                                                modifier = Modifier
+                                                    .minimumInteractiveComponentSize()
+                                                    .testTag("ai_copy_output_btn")
                                             ) {
                                                 Icon(Icons.Filled.ContentCopy, contentDescription = "Copy AI result")
                                             }
@@ -330,7 +356,9 @@ fun AiAssistantSheet(
                         }
                     }
                     LazyColumn(
-                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         if (state.chatMessages.isEmpty()) {
@@ -343,7 +371,11 @@ fun AiAssistantSheet(
                                 )
                             }
                         }
-                        items(state.chatMessages) { msg ->
+                        items(state.chatMessages.size) { index ->
+                            val msg = state.chatMessages[index]
+                            val isPendingAssistant =
+                                !msg.isUser && !msg.isError && msg.text.isBlank() &&
+                                    index == state.chatMessages.lastIndex && state.isLoading
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = if (msg.isUser) Arrangement.End else Arrangement.Start
@@ -357,23 +389,43 @@ fun AiAssistantSheet(
                                     },
                                     modifier = Modifier.fillMaxWidth(0.88f)
                                 ) {
-                                    Text(
-                                        msg.text,
-                                        modifier = Modifier.padding(12.dp),
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = when {
-                                            msg.isError -> MaterialTheme.colorScheme.onErrorContainer
-                                            msg.isUser -> MaterialTheme.colorScheme.onPrimaryContainer
-                                            else -> MaterialTheme.colorScheme.onSurface
+                                    if (isPendingAssistant) {
+                                        Row(
+                                            modifier = Modifier.padding(12.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                        ) {
+                                            CircularProgressIndicator(
+                                                modifier = Modifier.size(16.dp),
+                                                strokeWidth = 2.dp
+                                            )
+                                            Text(
+                                                "Thinking…",
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
                                         }
-                                    )
+                                    } else {
+                                        Text(
+                                            msg.text,
+                                            modifier = Modifier.padding(12.dp),
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = when {
+                                                msg.isError -> MaterialTheme.colorScheme.onErrorContainer
+                                                msg.isUser -> MaterialTheme.colorScheme.onPrimaryContainer
+                                                else -> MaterialTheme.colorScheme.onSurface
+                                            }
+                                        )
+                                    }
                                 }
                             }
                         }
                     }
                     Spacer(Modifier.height(8.dp))
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 16.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
@@ -381,7 +433,9 @@ fun AiAssistantSheet(
                             value = questionText,
                             onValueChange = { questionText = it },
                             placeholder = { Text("Ask about this document…") },
-                            modifier = Modifier.weight(1f).testTag("ai_chat_input"),
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("ai_chat_input"),
                             maxLines = 3
                         )
                         IconButton(
@@ -393,7 +447,9 @@ fun AiAssistantSheet(
                                 }
                             },
                             enabled = questionText.isNotBlank() && !state.isLoading,
-                            modifier = Modifier.testTag("ai_chat_send_btn")
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .testTag("ai_chat_send_btn")
                         ) {
                             if (state.isLoading) CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
                             else Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Send question")
@@ -402,8 +458,22 @@ fun AiAssistantSheet(
                 }
 
                 2 -> {
+                    if (!state.errorMessage.isNullOrBlank()) {
+                        AiErrorBanner(
+                            message = state.errorMessage,
+                            retryEnabled = !state.isLoading,
+                            retryTestTag = "ai_flashcards_retry_btn",
+                            onRetry = { onRunAction(AiDocumentAction.FLASHCARDS, targetLanguage) }
+                        )
+                        Spacer(Modifier.height(10.dp))
+                    }
                     if (state.isLoading && state.flashcards.isEmpty()) {
-                        Box(modifier = Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f),
+                            contentAlignment = Alignment.Center
+                        ) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 CircularProgressIndicator()
                                 Spacer(Modifier.height(8.dp))
@@ -411,9 +481,26 @@ fun AiAssistantSheet(
                             }
                         }
                     } else if (state.flashcards.isEmpty()) {
-                        Box(modifier = Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text("No flashcards yet.", style = MaterialTheme.typography.bodyMedium)
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                modifier = Modifier.padding(horizontal = 24.dp)
+                            ) {
+                                Text(
+                                    if (state.errorMessage.isNullOrBlank()) {
+                                        "No flashcards yet."
+                                    } else {
+                                        "Could not load flashcards. Tap Retry above or generate again."
+                                    },
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    textAlign = TextAlign.Center
+                                )
                                 Spacer(Modifier.height(8.dp))
                                 AssistChip(
                                     onClick = { onRunAction(AiDocumentAction.FLASHCARDS, targetLanguage) },
@@ -425,7 +512,9 @@ fun AiAssistantSheet(
                         }
                     } else {
                         LazyColumn(
-                            modifier = Modifier.weight(1f).fillMaxWidth(),
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth(),
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             items(state.flashcards) { card ->
@@ -463,3 +552,50 @@ fun AiAssistantSheet(
         }
     }
 }
+
+@Composable
+private fun AiErrorBanner(
+    message: String,
+    retryEnabled: Boolean,
+    retryTestTag: String,
+    onRetry: () -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.errorContainer,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(
+                message,
+                modifier = Modifier.weight(1f),
+                color = MaterialTheme.colorScheme.onErrorContainer,
+                style = MaterialTheme.typography.bodySmall
+            )
+            if (retryEnabled) {
+                TextButton(
+                    onClick = onRetry,
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .testTag(retryTestTag)
+                ) {
+                    Icon(
+                        Icons.Filled.Refresh,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                        tint = MaterialTheme.colorScheme.onErrorContainer
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text("Retry", color = MaterialTheme.colorScheme.onErrorContainer)
+                }
+            }
+        }
+    }
+}
+

@@ -88,8 +88,8 @@ fun FolioLogoMark(
     size: Dp = 44.dp,
     darkTile: Boolean = true
 ) {
-    val tileBg = if (darkTile) Color(0xFF141B2B) else PureWhite
-    val borderCol = if (darkTile) Color(0xFF334155) else Color(0xFFE2E8F0)
+    val tileBg = if (darkTile) Color(0xFF1F2328) else PureWhite
+    val borderCol = if (darkTile) Color(0xFF3F3F46) else Color(0xFFDCDFE4)
     Box(
         modifier = modifier
             .size(size)
@@ -115,7 +115,7 @@ fun FolioLogoMark(
                 lineTo(left, bottom)
                 close()
             }
-            drawPath(pagePath, color = if (darkTile) PureWhite else Color(0xFFF1F5F9))
+            drawPath(pagePath, color = if (darkTile) PureWhite else Color(0xFFF3F4F6))
 
             val cornerPath = Path().apply {
                 moveTo(right - fold, top)
@@ -123,7 +123,7 @@ fun FolioLogoMark(
                 lineTo(right - fold, top + fold)
                 close()
             }
-            drawPath(cornerPath, color = ElectricBlue)
+            drawPath(cornerPath, color = if (darkTile) Color(0xFFA1A1AA) else Color(0xFF52525B))
 
             val lineColor = GraphiteInk.copy(alpha = 0.72f)
             val stroke = h * 0.065f

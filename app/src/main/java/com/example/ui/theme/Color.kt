@@ -2,39 +2,39 @@ package com.example.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Primary Electric-Blue Brand Palette
-val ElectricBlue = Color(0xFF2563EB)
-val ElectricBlueDark = Color(0xFF1D4ED8)
-val ElectricBlueLight = Color(0xFF60A5FA)
-val ElectricBlueContainer = Color(0xFFDBEAFE)
-val OnElectricBlueContainer = Color(0xFF0F295C)
+// Refined White, Gray & Charcoal Brand Palette
+val ElectricBlue = Color(0xFF1F2328)           // Primary accent (refined charcoal)
+val ElectricBlueDark = Color(0xFF0D1117)       // Deepest charcoal
+val ElectricBlueLight = Color(0xFFE5E7EB)      // Light gray primary for dark theme
+val ElectricBlueContainer = Color(0xFFEBECEF)  // Soft neutral gray container
+val OnElectricBlueContainer = Color(0xFF18181B)
 
-// White & Graphite Surfaces (Light)
+// White & Gray Surfaces (Light)
 val PureWhite = Color(0xFFFFFFFF)
-val SoftPaper = Color(0xFFF8FAFC)
-val SubtleSlate = Color(0xFFF1F5F9)
-val CrispDivider = Color(0xFFE2E8F0)
-val GraphiteInk = Color(0xFF0F172A)
-val GraphiteSecondary = Color(0xFF475569)
-val GraphiteMuted = Color(0xFF64748B)
+val SoftPaper = Color(0xFFF5F6F8)
+val SubtleSlate = Color(0xFFECEEF1)
+val CrispDivider = Color(0xFFDCDFE4)
+val GraphiteInk = Color(0xFF18181B)
+val GraphiteSecondary = Color(0xFF52525B)
+val GraphiteMuted = Color(0xFF71717A)
 
-// Graphite Surfaces (Dark)
-val DeepGraphite = Color(0xFF0B1120)
-val SurfaceGraphite = Color(0xFF111827)
-val ElevatedGraphite = Color(0xFF1E293B)
-val BorderGraphite = Color(0xFF334155)
-val LightInk = Color(0xFFF8FAFC)
-val MutedInk = Color(0xFF94A3B8)
+// Neutral Charcoal & Gray Surfaces (Dark)
+val DeepGraphite = Color(0xFF101113)
+val SurfaceGraphite = Color(0xFF18191C)
+val ElevatedGraphite = Color(0xFF23252A)
+val BorderGraphite = Color(0xFF34373E)
+val LightInk = Color(0xFFF4F4F5)
+val MutedInk = Color(0xFFA1A1AA)
 
-// Semantic Format Accents
-val PdfRed = Color(0xFFDC2626)
-val WordBlue = Color(0xFF2563EB)
-val SheetGreen = Color(0xFF059669)
-val SlideAmber = Color(0xFFD97706)
-val EbookViolet = Color(0xFF7C3AED)
-val ArchiveTeal = Color(0xFF0D9488)
-val CodeCyan = Color(0xFF0284C7)
-val ImageRose = Color(0xFFE11D48)
+// Restrained Format Accents (tasteful muted tones against white & gray chrome)
+val PdfRed = Color(0xFFB42318)
+val WordBlue = Color(0xFF344054)
+val SheetGreen = Color(0xFF067647)
+val SlideAmber = Color(0xFFB54708)
+val EbookViolet = Color(0xFF5925DC)
+val ArchiveTeal = Color(0xFF0E7090)
+val CodeCyan = Color(0xFF475467)
+val ImageRose = Color(0xFF9F1239)
 
 // Sepia Reader Surface
 val SepiaBackground = Color(0xFFF5EFE0)

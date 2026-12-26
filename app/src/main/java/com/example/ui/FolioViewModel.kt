@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.Context
 import android.graphics.BitmapFactory
 import android.net.Uri
+import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.FolioApplication
@@ -31,6 +32,7 @@ import com.example.engine.SearchHit
 import com.example.platform.ReadAloudManager
 import com.example.platform.ReadAloudState
 import com.example.ui.viewer.AiSheetState
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -625,31 +627,51 @@ class FolioViewModel(application: Application) : AndroidViewModel(application) {
         val ready = _viewerState.value as? ViewerState.Ready ?: return
         val title = ready.session.metadata.title ?: ready.session.source.displayName
         val docText = ready.session.extractPlainText(22_000)
-        if (docText.isBlank() && action != AiDocumentAction.FLASHCARDS) {
-            _aiState.update { it.copy(errorMessage = "No embedded text found. Try AI OCR on this page first.") }
+        if (docText.isBlank()) {
+            _aiState.update {
+                it.copy(
+                    isLoading = false,
+                    lastAction = action,
+                    errorMessage = "No embedded text found. Try AI OCR on this page first."
+                )
+            }
             return
         }
         activeAiJob?.cancel()
         if (action == AiDocumentAction.FLASHCARDS) {
             activeAiJob = viewModelScope.launch {
-                _aiState.update { it.copy(isLoading = true, errorMessage = null) }
+                _aiState.update { it.copy(isLoading = true, lastAction = action, errorMessage = null) }
                 try {
                     val cards = aiService.generateFlashcards(title, docText)
-                    _aiState.update { it.copy(isLoading = false, flashcards = cards) }
+                    _aiState.update { it.copy(isLoading = false, flashcards = cards, errorMessage = null) }
+                } catch (ce: CancellationException) {
+                    throw ce
                 } catch (t: Throwable) {
+                    Log.e("FolioViewModel", "Flashcard AI action failed", t)
                     _aiState.update { it.copy(isLoading = false, errorMessage = aiService.readableError(t)) }
                 }
             }
             return
         }
         activeAiJob = viewModelScope.launch {
-            _aiState.update { it.copy(isLoading = true, streamingTitle = action.label, streamingOutput = "", errorMessage = null) }
+            _aiState.update {
+                it.copy(
+                    isLoading = true,
+                    lastAction = action,
+                    streamingTitle = action.label,
+                    streamingOutput = "",
+                    errorMessage = null
+                )
+            }
             try {
                 aiService.streamAction(action, title, docText, targetLanguage).collect { chunk ->
                     _aiState.update { it.copy(streamingOutput = it.streamingOutput + chunk) }
                 }
                 _aiState.update { it.copy(isLoading = false) }
+            } catch (ce: CancellationException) {
+                throw ce
             } catch (t: Throwable) {
+                Log.e("FolioViewModel", "AI action $action failed", t)
                 _aiState.update { it.copy(isLoading = false, errorMessage = aiService.readableError(t)) }
             }
         }
@@ -657,20 +679,39 @@ class FolioViewModel(application: Application) : AndroidViewModel(application) {
 
     fun sendAiQuestion(question: String) {
         val ready = _viewerState.value as? ViewerState.Ready ?: return
+        val trimmed = question.trim()
+        if (trimmed.isEmpty()) return
         val title = ready.session.metadata.title ?: ready.session.source.displayName
         val docText = ready.session.extractPlainText(20_000)
+        if (docText.isBlank()) {
+            _aiState.update {
+                it.copy(
+                    isLoading = false,
+                    chatMessages = it.chatMessages +
+                        AiChatMessage(isUser = true, text = trimmed) +
+                        AiChatMessage(
+                            isUser = false,
+                            text = "No embedded text was found in this document. Run AI OCR on a scanned page from Quick Tools first.",
+                            isError = true
+                        )
+                )
+            }
+            return
+        }
         val history = _aiState.value.chatMessages
         _aiState.update {
             it.copy(
                 isLoading = true,
                 errorMessage = null,
-                chatMessages = it.chatMessages + AiChatMessage(isUser = true, text = question) + AiChatMessage(isUser = false, text = "")
+                chatMessages = it.chatMessages +
+                    AiChatMessage(isUser = true, text = trimmed) +
+                    AiChatMessage(isUser = false, text = "")
             )
         }
         activeAiJob?.cancel()
         activeAiJob = viewModelScope.launch {
             try {
-                aiService.streamDocumentChat(title, docText, history, question).collect { chunk ->
+                aiService.streamDocumentChat(title, docText, history, trimmed).collect { chunk ->
                     _aiState.update { st ->
                         val updated = st.chatMessages.toMutableList()
                         val lastIdx = updated.lastIndex
@@ -681,7 +722,10 @@ class FolioViewModel(application: Application) : AndroidViewModel(application) {
                     }
                 }
                 _aiState.update { it.copy(isLoading = false) }
+            } catch (ce: CancellationException) {
+                throw ce
             } catch (t: Throwable) {
+                Log.e("FolioViewModel", "AI chat failed", t)
                 val err = aiService.readableError(t)
                 _aiState.update { st ->
                     val updated = st.chatMessages.toMutableList()
@@ -701,7 +745,15 @@ class FolioViewModel(application: Application) : AndroidViewModel(application) {
         val label = "${ready.session.source.displayName} (Page ${ready.currentPage + 1})"
         activeAiJob?.cancel()
         activeAiJob = viewModelScope.launch {
-            _aiState.update { it.copy(isLoading = true, streamingTitle = "AI OCR • Page ${ready.currentPage + 1}", streamingOutput = "", errorMessage = null) }
+            _aiState.update {
+                it.copy(
+                    isLoading = true,
+                    lastAction = null,
+                    streamingTitle = "AI OCR • Page ${ready.currentPage + 1}",
+                    streamingOutput = "",
+                    errorMessage = null
+                )
+            }
             val bmp = when (val c = ready.session.content) {
                 is DocumentContent.PdfContent -> c.renderPage(ready.currentPage, 1280, 0)
                 is DocumentContent.ImageContent -> c.pages.getOrNull(ready.currentPage)?.bitmap
@@ -716,7 +768,10 @@ class FolioViewModel(application: Application) : AndroidViewModel(application) {
                     _aiState.update { it.copy(streamingOutput = it.streamingOutput + chunk) }
                 }
                 _aiState.update { it.copy(isLoading = false) }
+            } catch (ce: CancellationException) {
+                throw ce
             } catch (t: Throwable) {
+                Log.e("FolioViewModel", "AI OCR failed", t)
                 _aiState.update { it.copy(isLoading = false, errorMessage = aiService.readableError(t)) }
             }
         }
@@ -728,7 +783,15 @@ class FolioViewModel(application: Application) : AndroidViewModel(application) {
         val textA = ready.session.extractPlainText(10_000)
         activeAiJob?.cancel()
         activeAiJob = viewModelScope.launch {
-            _aiState.update { it.copy(isLoading = true, streamingTitle = "Compare vs ${other.displayName}", streamingOutput = "", errorMessage = null) }
+            _aiState.update {
+                it.copy(
+                    isLoading = true,
+                    lastAction = null,
+                    streamingTitle = "Compare vs ${other.displayName}",
+                    streamingOutput = "",
+                    errorMessage = null
+                )
+            }
             val openOther = repository.openDocument(other)
             if (openOther !is DocumentOpenResult.Success) {
                 _aiState.update { it.copy(isLoading = false, errorMessage = "Could not extract text from ${other.displayName}") }
@@ -741,7 +804,10 @@ class FolioViewModel(application: Application) : AndroidViewModel(application) {
                     _aiState.update { it.copy(streamingOutput = it.streamingOutput + chunk) }
                 }
                 _aiState.update { it.copy(isLoading = false) }
+            } catch (ce: CancellationException) {
+                throw ce
             } catch (t: Throwable) {
+                Log.e("FolioViewModel", "AI compare failed", t)
                 _aiState.update { it.copy(isLoading = false, errorMessage = aiService.readableError(t)) }
             }
         }

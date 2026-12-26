@@ -177,7 +177,7 @@ fun PdfDocumentView(
     val stageBg = when (pageTheme) {
         PdfPageTheme.WHITE -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
         PdfPageTheme.SEPIA -> Color(0xFFEBE0CC)
-        PdfPageTheme.DARK -> Color(0xFF0F141E)
+        PdfPageTheme.DARK -> Color(0xFF141518)
         PdfPageTheme.HIGH_CONTRAST -> Color.Black
     }
 
@@ -1070,7 +1070,7 @@ fun PresentationView(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .background(Color(0xFF0F172A))
+                .background(Color(0xFF18191C))
                 .padding(14.dp),
             contentAlignment = Alignment.Center
         ) {
@@ -1117,12 +1117,12 @@ fun PresentationView(
                                     block = RichBlock.TableBlock(el.tableRows, hasHeaderRow = true),
                                     fontScale = 0.78f,
                                     mediaImages = emptyMap(),
-                                    textColor = if (isDarkBg) PureWhite else Color(0xFF0F172A)
+                                    textColor = if (isDarkBg) PureWhite else Color(0xFF18181B)
                                 )
                             } else if (el.text.isNotBlank()) {
                                 val elColor = el.textColorHex?.let { hex ->
                                     runCatching { Color(android.graphics.Color.parseColor(hex)) }.getOrNull()
-                                } ?: if (isDarkBg) PureWhite else Color(0xFF0F172A)
+                                } ?: if (isDarkBg) PureWhite else Color(0xFF18181B)
                                 SelectionContainer {
                                     Text(
                                         text = el.text,

@@ -91,7 +91,7 @@ fun SplashScreen(onFinished: () -> Unit) {
             .fillMaxSize()
             .background(
                 Brush.verticalGradient(
-                    colors = listOf(Color(0xFF0B1120), Color(0xFF141B2B), Color(0xFF1E293B))
+                    colors = listOf(Color(0xFFFFFFFF), Color(0xFFF5F6F8), Color(0xFFECEEF1))
                 )
             )
             .padding(24.dp)
@@ -108,20 +108,20 @@ fun SplashScreen(onFinished: () -> Unit) {
             Text(
                 text = "Folio",
                 style = MaterialTheme.typography.displaySmall,
-                color = PureWhite,
+                color = Color(0xFF18181B),
                 fontWeight = FontWeight.Bold
             )
             Spacer(modifier = Modifier.height(6.dp))
             Text(
                 text = "Read. Explore. Organize.",
                 style = MaterialTheme.typography.titleMedium,
-                color = Color(0xFF93C5FD)
+                color = Color(0xFF52525B)
             )
             Spacer(modifier = Modifier.height(8.dp))
             Text(
                 text = "Universal Document Viewer",
                 style = MaterialTheme.typography.bodyMedium,
-                color = Color(0xFF94A3B8)
+                color = Color(0xFF71717A)
             )
         }
 
@@ -134,12 +134,12 @@ fun SplashScreen(onFinished: () -> Unit) {
             Text(
                 text = "Made by Decan Konnect",
                 style = MaterialTheme.typography.labelLarge,
-                color = Color(0xFFE2E8F0)
+                color = Color(0xFF27272A)
             )
             Text(
                 text = "Building Technology for the World",
                 style = MaterialTheme.typography.bodySmall,
-                color = Color(0xFF94A3B8)
+                color = Color(0xFF71717A)
             )
         }
     }
@@ -232,9 +232,9 @@ fun HomeDashboardScreen(
                                 .background(
                                     Brush.horizontalGradient(
                                         listOf(
-                                            Color(0xE60B1120),
-                                            Color(0xBB1E293B),
-                                            Color(0x991E3A8A)
+                                            Color(0xF018181B),
+                                            Color(0xD927272A),
+                                            Color(0xBF3F3F46)
                                         )
                                     )
                                 )
@@ -245,13 +245,13 @@ fun HomeDashboardScreen(
                                 .padding(20.dp)
                         ) {
                             Surface(
-                                color = ElectricBlue.copy(alpha = 0.25f),
+                                color = PureWhite.copy(alpha = 0.14f),
                                 shape = RoundedCornerShape(8.dp)
                             ) {
                                 Text(
-                                    text = "100% OFFLINE • PRIVACY FIRST",
+                                    text = "LOCAL-FIRST • GEMINI AI READY",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = Color(0xFF93C5FD),
+                                    color = Color(0xFFE4E4E7),
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                                 )
                             }
@@ -266,7 +266,7 @@ fun HomeDashboardScreen(
                             Text(
                                 text = "PDF, Word, Excel, PowerPoint, EPUB, Markdown, Images, Web & Archives in one fast reader.",
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = Color(0xFFCBD5E1)
+                                color = Color(0xFFD4D4D8)
                             )
                             Spacer(modifier = Modifier.height(16.dp))
                             Row(
@@ -276,8 +276,8 @@ fun HomeDashboardScreen(
                                 Button(
                                     onClick = onOpenPickerSingle,
                                     colors = ButtonDefaults.buttonColors(
-                                        containerColor = ElectricBlue,
-                                        contentColor = PureWhite
+                                        containerColor = PureWhite,
+                                        contentColor = Color(0xFF18181B)
                                     ),
                                     shape = RoundedCornerShape(12.dp),
                                     modifier = Modifier
@@ -291,7 +291,7 @@ fun HomeDashboardScreen(
                                 OutlinedButton(
                                     onClick = onOpenPickerMultiple,
                                     colors = ButtonDefaults.outlinedButtonColors(contentColor = PureWhite),
-                                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x66FFFFFF)),
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x70FFFFFF)),
                                     shape = RoundedCornerShape(12.dp),
                                     modifier = Modifier
                                         .weight(1f)
