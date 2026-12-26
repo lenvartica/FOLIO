@@ -1,0 +1,6 @@
+{
+  "name": "Folio",
+  "description": "Universal Document Viewer for Android by Decan Konnect. Read, explore, and organize PDF, Office, e-books, spreadsheets, presentations, text, web, images, and archives offline.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
