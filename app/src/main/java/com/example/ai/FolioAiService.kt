@@ -451,6 +451,8 @@ class FolioAiService {
         val msg = t.message.orEmpty()
         val lower = msg.lowercase()
         return when {
+            lower.contains("firebaseapp is not initialized") || lower.contains("default firebaseapp") ->
+                "Firebase is not configured in this APK (missing google-services.json). Add app/google-services.json to your GitHub repo or set the GOOGLE_SERVICES_JSON secret, then rebuild."
             lower.contains("app check") || lower.contains("403") || lower.contains("permission_denied") || lower.contains("permission denied") ->
                 "AI access verification failed (App Check / 403). Confirm the device is online and app verification is configured."
             lower.contains("401") || lower.contains("unauthenticated") ->
